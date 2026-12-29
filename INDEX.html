@@ -1,0 +1,2423 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>在土星陰影中：微積分與深空史詩 v7.0｜In Saturn's Shadow</title>
+  <style id="mainStyles">
+    :root {
+      --void: #020306;
+      --ivory: #f3eee4;
+      --gold: #e4c287;
+      --amber: #d89352;
+      --ice: #7cc8ff;
+      --crimson: #d63a3a;
+      --glass-bg: rgba(6, 9, 17, 0.6);
+      --glass-border: rgba(243, 238, 228, 0.14);
+      --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", Georgia, "Times New Roman", serif;
+      --font-sans: "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--void);
+      color: var(--ivory);
+      font-family: var(--font-sans);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Dual Stacked Canvases: WebGL1 Raytracer + Synchronized 2D Calculus Layer */
+    #glCanvas, #calcCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    #glCanvas { z-index: 1; }
+    #calcCanvas { z-index: 2; pointer-events: none; }
+
+    /* HUD Overlay Layer */
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.cinema-mode .hud-layer { opacity: 0; }
+    body.cinema-mode .hud-layer * { pointer-events: none !important; }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      pointer-events: auto;
+    }
+
+    /* Top-Left Title & Movement HUD */
+    .title-hud {
+      position: absolute;
+      top: 22px;
+      left: 28px;
+      pointer-events: none;
+      max-width: min(470px, calc(100vw - 56px));
+      transition: top 0.45s ease;
+    }
+
+    body.letterbox-on .title-hud {
+      top: max(18px, calc((100vh - 100vw / 2.20) / 2 + 14px));
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.24em;
+      color: rgba(243, 238, 228, 0.58);
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+
+    .hal-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--crimson);
+      box-shadow: 0 0 9px var(--crimson);
+    }
+
+    .main-title {
+      font-family: var(--font-serif);
+      font-size: clamp(16px, 1.8vw, 22px);
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      color: rgba(243, 238, 228, 0.96);
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.92);
+      margin-bottom: 5px;
+    }
+
+    .act-title {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      color: var(--gold);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+    }
+
+    .act-sub {
+      font-size: 11px;
+      color: rgba(124, 200, 255, 0.86);
+      letter-spacing: 0.05em;
+      margin-top: 2px;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+    }
+
+    /* Top-Right Collapsible Telemetry + Mini Oscilloscope */
+    .telemetry-wrap {
+      position: absolute;
+      top: 22px;
+      right: 28px;
+      width: 274px;
+      transition: top 0.45s ease, opacity 0.4s ease;
+    }
+
+    body.letterbox-on .telemetry-wrap {
+      top: max(18px, calc((100vh - 100vw / 2.20) / 2 + 14px));
+    }
+
+    .tele-card {
+      padding: 11px 14px;
+      font-size: 11px;
+    }
+
+    .tele-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(243, 238, 228, 0.12);
+    }
+
+    .tele-card.collapsed .tele-header {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .tele-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.16em;
+      color: var(--gold);
+    }
+
+    .tele-toggle {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: rgba(243, 238, 228, 0.72);
+    }
+
+    .tele-body {
+      margin-top: 8px;
+    }
+
+    .tele-card.collapsed .tele-body { display: none; }
+
+    .tele-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      row-gap: 5px;
+      column-gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .tk { color: rgba(243, 238, 228, 0.56); font-size: 10.5px; }
+    .tv { font-family: var(--font-mono); font-size: 11px; text-align: right; color: var(--ivory); }
+    .tv.gold { color: var(--gold); }
+    .tv.ice { color: var(--ice); }
+
+    .scope-wrap {
+      border-top: 1px solid rgba(243, 238, 228, 0.1);
+      padding-top: 6px;
+    }
+
+    .scope-title {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: rgba(243, 238, 228, 0.52);
+      margin-bottom: 4px;
+    }
+
+    #slopeScope {
+      width: 100%;
+      height: 36px;
+      display: block;
+      border-radius: 6px;
+      background: rgba(2, 4, 10, 0.7);
+      border: 1px solid rgba(243, 238, 228, 0.08);
+    }
+
+    /* Bottom Cinema Control Bar */
+    .control-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(1100px, calc(100vw - 24px));
+      padding: 10px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .timeline-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .time-readout {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: rgba(243, 238, 228, 0.88);
+      min-width: 84px;
+    }
+
+    .scrubber {
+      position: relative;
+      flex: 1;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .scrubber-rail {
+      position: relative;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(243, 238, 228, 0.16);
+    }
+
+    .scrubber-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--ice), var(--gold), var(--amber), var(--crimson));
+      box-shadow: 0 0 12px rgba(228, 194, 135, 0.58);
+    }
+
+    .scrubber-thumb {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--ivory);
+      box-shadow: 0 0 12px rgba(243, 238, 228, 0.95);
+      transform: translate(-50%, -50%);
+    }
+
+    .act-tick {
+      position: absolute;
+      top: -4px;
+      width: 1px;
+      height: 12px;
+      background: rgba(243, 238, 228, 0.44);
+      pointer-events: none;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(243, 238, 228, 0.16);
+      background: rgba(243, 238, 228, 0.05);
+      color: rgba(243, 238, 228, 0.9);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(243, 238, 228, 0.14);
+      border-color: rgba(243, 238, 228, 0.36);
+    }
+
+    .btn.active {
+      background: rgba(124, 200, 255, 0.18);
+      border-color: rgba(124, 200, 255, 0.56);
+      color: #e6f6ff;
+    }
+
+    .btn.gold {
+      border-color: rgba(228, 194, 135, 0.42);
+      background: rgba(228, 194, 135, 0.1);
+      color: var(--gold);
+    }
+
+    .btn.gold:hover { background: rgba(228, 194, 135, 0.22); }
+
+    .btn.rec {
+      background: rgba(214, 58, 58, 0.3);
+      border-color: rgba(214, 58, 58, 0.9);
+      color: #ffd8d8;
+      animation: recPulse 1.1s infinite;
+    }
+
+    @keyframes recPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(214, 58, 58, 0.45); }
+      50% { box-shadow: 0 0 14px 2px rgba(214, 58, 58, 0.75); }
+    }
+
+    /* Recording Banner */
+    .rec-banner {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(18, 6, 8, 0.9);
+      border: 1px solid rgba(214, 58, 58, 0.72);
+      color: #ffd4d4;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+    }
+    .rec-banner.show { display: flex; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(2, 3, 6, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .modal-card {
+      width: min(860px, 100%);
+      max-height: 86vh;
+      overflow-y: auto;
+      background: rgba(7, 10, 18, 0.96);
+      border: 1px solid rgba(228, 194, 135, 0.34);
+      border-radius: 18px;
+      padding: 22px 24px;
+      box-shadow: 0 24px 72px rgba(0, 0, 0, 0.88);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(243, 238, 228, 0.12);
+      padding-bottom: 13px;
+      margin-bottom: 16px;
+    }
+
+    .modal-head h2 {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: var(--ivory);
+    }
+
+    .modal-head p {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--gold);
+      margin-top: 4px;
+    }
+
+    .formula-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 12px;
+    }
+
+    .f-card {
+      background: rgba(15, 22, 38, 0.55);
+      border: 1px solid rgba(243, 238, 228, 0.1);
+      border-radius: 12px;
+      padding: 13px 15px;
+    }
+
+    .f-card h3 {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .f-eq {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ice);
+      background: rgba(2, 3, 6, 0.82);
+      padding: 7px 9px;
+      border-radius: 7px;
+      margin-bottom: 7px;
+      line-height: 1.5;
+      overflow-x: auto;
+    }
+
+    .f-desc {
+      font-size: 11px;
+      line-height: 1.55;
+      color: rgba(243, 238, 228, 0.78);
+    }
+
+    /* Code Export Modal */
+    .code-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .code-preview {
+      width: 100%;
+      height: 46vh;
+      background: rgba(2, 3, 7, 0.92);
+      border: 1px solid rgba(243, 238, 228, 0.14);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: #d7e7ff;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.55;
+      resize: none;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .code-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    /* Cinema Mode Exit Pill */
+    .cinema-hint {
+      position: fixed;
+      bottom: 18px;
+      right: 22px;
+      z-index: 25;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(6, 9, 17, 0.72);
+      border: 1px solid rgba(243, 238, 228, 0.24);
+      color: rgba(243, 238, 228, 0.84);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+      backdrop-filter: blur(8px);
+    }
+    body.cinema-mode .cinema-hint { opacity: 0.78; pointer-events: auto; }
+    body.cinema-mode .cinema-hint:hover { opacity: 1; }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      top: 22px;
+      left: 50%;
+      transform: translate(-50%, -14px);
+      z-index: 50;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(7, 10, 18, 0.95);
+      border: 1px solid rgba(228, 194, 135, 0.52);
+      color: var(--ivory);
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.35s ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 860px) {
+      .telemetry-wrap { display: none; }
+      .title-hud { top: 12px; left: 14px; }
+      .control-bar { bottom: 10px; padding: 9px 11px; }
+    }
+  </style>
+</head>
+<body class="letterbox-on">
+  <!-- Layer 1: WebGL1 Analytic Raytracing & Volumetric Lighting Canvas -->
+  <canvas id="glCanvas"></canvas>
+  <!-- Layer 2: Synchronized 3D-Projected 2D Calculus & Megastructure Overlay -->
+  <canvas id="calcCanvas"></canvas>
+
+  <!-- Recording Banner -->
+  <div class="rec-banner" id="recBanner">
+    <span class="hal-dot"></span>
+    <span id="recText">正在錄製 42 秒雙層合成影片：00.0s / 42.0s</span>
+  </div>
+
+  <!-- Minimalist Observatory HUD -->
+  <div class="hud-layer">
+    <header class="title-hud">
+      <div class="eyebrow">
+        <span class="hal-dot"></span>
+        <span>IN SATURN'S SHADOW // v7.0 · MUSEUM 70MM EDITION</span>
+      </div>
+      <h1 class="main-title">在土星陰影中 · v7.0</h1>
+      <div class="act-title" id="actTitle">第一樂章｜〈晨曦星環 · 片段函數與連續秩序〉</div>
+      <div class="act-sub" id="actSub">抗鋸齒多礦物星環、大氣折射琥珀半影與細絲狀環影橫跨扁球雲帶</div>
+    </header>
+
+    <aside class="telemetry-wrap" id="teleWrap">
+      <div class="glass tele-card" id="teleCard">
+        <div class="tele-header" id="teleHeader" title="點擊收合或展開遙測數據">
+          <span class="tele-label">CALCULUS TELEMETRY</span>
+          <span class="tele-toggle" id="teleToggle">−</span>
+        </div>
+        <div class="tele-body">
+          <div class="tele-grid">
+            <span class="tk">時間參數 t</span>
+            <span class="tv" id="valTime">00.00 s</span>
+            <span class="tk">卡西尼參數 c / a²</span>
+            <span class="tv gold" id="valRatio">1.350</span>
+            <span class="tk">隱函數斜率 dy/dx</span>
+            <span class="tv ice" id="valSlope">0.000</span>
+            <span class="tk">二階曲率 κ</span>
+            <span class="tv gold" id="valCurv">0.000</span>
+            <span class="tk">定積分面積 A(t)</span>
+            <span class="tv ice" id="valArea">0.000 u²</span>
+            <span class="tk">太陽相位角 α</span>
+            <span class="tv gold" id="valPhase">88.0°</span>
+          </div>
+          <div class="scope-wrap">
+            <div class="scope-title">
+              <span>SLOPE WAVEFORM (arctan dy/dx)</span>
+              <span>LIVE</span>
+            </div>
+            <canvas id="slopeScope" width="244" height="36"></canvas>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <footer class="glass control-bar">
+      <div class="timeline-row">
+        <span class="time-readout" id="timeReadout">00.0s / 42.0s</span>
+        <div class="scrubber" id="scrubber" role="slider" aria-label="42秒時間軸" aria-valuemin="0" aria-valuemax="42" aria-valuenow="0">
+          <div class="scrubber-rail">
+            <div class="scrubber-fill" id="scrubberFill"></div>
+            <!-- 10.5s (25%), 21.0s (50%), 31.5s (75%) -->
+            <div class="act-tick" style="left: 25%;"></div>
+            <div class="act-tick" style="left: 50%;"></div>
+            <div class="act-tick" style="left: 75%;"></div>
+            <div class="scrubber-thumb" id="scrubberThumb"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="btn-group">
+          <button class="btn active" id="playBtn" title="空白鍵切換播放/暫停">⏸ 暫停</button>
+          <button class="btn" id="resetBtn" title="從 0.0 秒重播">↺ 重播</button>
+          <button class="btn act-btn active" data-jump="0">I 晨曦星環</button>
+          <button class="btn act-btn" data-jump="10.5">II 軌道華爾滋</button>
+          <button class="btn act-btn" data-jump="21">III 土星陰影</button>
+          <button class="btn act-btn" data-jump="31.5">IV 朔望日蝕</button>
+        </div>
+        <div class="btn-group">
+          <button class="btn active" id="blueprintBtn">📐 微積分藍圖</button>
+          <button class="btn active" id="letterboxBtn">🎞 2.20:1 寬銀幕</button>
+          <button class="btn" id="audioBtn">🔇 音效</button>
+          <button class="btn" id="cinemaBtn" title="快捷鍵 H">🎬 純淨模式 (H)</button>
+          <button class="btn gold" id="formulaBtn">📜 公式總覽</button>
+          <button class="btn gold" id="exportCodeBtn">💻 匯出 HTML/CSS/JS</button>
+          <button class="btn gold" id="pngBtn">📷 匯出 PNG</button>
+          <button class="btn gold" id="recBtn">⏺ 錄製 42s 影片</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Separate HTML / CSS / JS Code Export Modal -->
+  <div class="modal-backdrop" id="codeModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>匯出獨立專案原始碼（HTML / CSS / JavaScript）</h2>
+          <p>STANDALONE FILES · index.html + style.css + main.js</p>
+        </div>
+        <button class="btn" id="closeCodeBtn">✕ 關閉</button>
+      </div>
+      <div class="code-tabs">
+        <button class="btn active" data-code-tab="html">index.html</button>
+        <button class="btn" data-code-tab="css">style.css</button>
+        <button class="btn" data-code-tab="js">main.js</button>
+      </div>
+      <textarea id="codePreview" class="code-preview" readonly spellcheck="false"></textarea>
+      <div class="code-actions">
+        <span class="tk">將三份檔案存於同一資料夾，開啟 index.html 即可離線完整執行</span>
+        <div class="btn-group">
+          <button class="btn" id="copyCodeBtn">📋 複製此檔</button>
+          <button class="btn gold" id="downloadSingleBtn">⬇ 下載此檔</button>
+          <button class="btn gold" id="downloadAllBtn">📦 一鍵下載全部三檔 (HTML + CSS + JS)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Formula & Optics Overview Modal -->
+  <div class="modal-backdrop" id="formulaModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>《在土星陰影中 v7.0》微積分公式與光學渲染總覽</h2>
+          <p>ANALYTIC RAYTRACING · CASSINI OPTICS · UNIVERSITY CALCULUS ART</p>
+        </div>
+        <button class="btn" id="closeModalBtn">✕ 關閉</button>
+      </div>
+      <div class="formula-grid">
+        <div class="f-card">
+          <h3>1. 片段定義光學厚度 τ(r) 與抗鋸齒星環</h3>
+          <div class="f-eq">τ(r) = Piecewise[ D, C, B (含Spokes), 0 (卡西尼縫+惠更斯環), A (含恩克/基勒縫), F, G, E ]</div>
+          <p class="f-desc">於 GLSL 中以解析距離濾波消除摩爾紋，並結合克卜勒較差自轉（ω ∝ r⁻¹·⁵）冰晶閃耀、大氣折射琥珀半影與行星雙向環影。</p>
+        </div>
+        <div class="f-card">
+          <h3>2. 扁球體解析求交、環照光與北極六角極光</h3>
+          <div class="f-eq">x² + (y / 0.90)² + z² = R² &nbsp;|&nbsp; Ring-Shine + Rayleigh/Mie Limb</div>
+          <p class="f-desc">以真實土星扁率 0.90 建構扁球體，暗面以絲絨般的金色環照光（Ring-Shine）雕塑體積感，北極呈現六角噴流與極光簾幕。</p>
+        </div>
+        <div class="f-card">
+          <h3>3. 卡西尼等位線與隱函數微分切線光網</h3>
+          <div class="f-eq">(x² + y²)² − 2a²(x² − y²) = c<br/>dy/dx = −[x(x²+y²−a²)] / [y(x²+y²+a²)]</div>
+          <p class="f-desc">第二樂章雙共軛探測器沿卡西尼卵形線滑行，即時解析計算無奇點切向量，編織出指數衰減的金藍雙色切線包絡線。</p>
+        </div>
+        <div class="f-card">
+          <h3>4. 二階導數反曲點、密切圓與克卜勒定積分</h3>
+          <div class="f-eq">κ = −(F_xx F_y² − 2F_xy F_x F_y + F_yy F_x²) / (F_x² + F_y²)^(3/2)<br/>A(t) = ½ ∫[θ₀ → θ₁] r(θ)² dθ</div>
+          <p class="f-desc">於反曲點（d²y/dx² = 0）綻放金色曲率漣漪與密切圓弧；第三樂章以雙區對稱極座標定積分極光扇視覺化克卜勒等面積定律。</p>
+        </div>
+        <div class="f-card">
+          <h3>5. 體積丁達爾聖光、傅立葉日冕與 1:4:9 石碑</h3>
+          <div class="f-eq">R(θ,t) = R₀ + Σ cₙ cos(nθ − ωₙ t) &nbsp;|&nbsp; God-Rays through Cassini Gap</div>
+          <p class="f-desc">第四樂章太陽掠過土星上緣爆發鑽石環，光束穿透卡西尼環縫形成體積聖光，搭配 1:4:9 黑色石碑與愛因斯坦引力透鏡弧。</p>
+        </div>
+        <div class="f-card">
+          <h3>6. ACES 電影色調映射與 70mm 膠片光學</h3>
+          <div class="f-eq">ACES(x) = [x(2.51x + 0.03)] / [x(2.43x + 0.59) + 0.14]</div>
+          <p class="f-desc">壓縮高動態範圍逆光與日蝕高光為奶油白層次，結合 Panavision 水平變形炫光、微妙鬼影與 2.20:1 寬銀幕遮幅。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button class="cinema-hint" id="exitCinemaBtn">按 H 或點此顯示介面</button>
+  <div class="toast" id="toast"></div>
+
+  <script id="mainScript">
+    /**
+     * 《在土星陰影中：微積分與深空史詩 v7.0》
+     * WebGL1 GLSL ES 1.00 解析光線追蹤 + 同步 3D 投影 2D 微積分疊層 + Web Audio 管風琴音景
+     */
+    (function () {
+      'use strict';
+
+      const glCanvas = document.getElementById('glCanvas');
+      const calcCanvas = document.getElementById('calcCanvas');
+      const cCtx = calcCanvas.getContext('2d');
+      const scopeCanvas = document.getElementById('slopeScope');
+      const sCtx = scopeCanvas.getContext('2d');
+
+      // DOM Elements
+      const actTitleEl = document.getElementById('actTitle');
+      const actSubEl = document.getElementById('actSub');
+      const teleWrap = document.getElementById('teleWrap');
+      const teleCard = document.getElementById('teleCard');
+      const teleHeader = document.getElementById('teleHeader');
+      const teleToggle = document.getElementById('teleToggle');
+      const valTime = document.getElementById('valTime');
+      const valRatio = document.getElementById('valRatio');
+      const valSlope = document.getElementById('valSlope');
+      const valCurv = document.getElementById('valCurv');
+      const valArea = document.getElementById('valArea');
+      const valPhase = document.getElementById('valPhase');
+
+      const timeReadout = document.getElementById('timeReadout');
+      const scrubber = document.getElementById('scrubber');
+      const scrubberFill = document.getElementById('scrubberFill');
+      const scrubberThumb = document.getElementById('scrubberThumb');
+
+      const playBtn = document.getElementById('playBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const actBtns = Array.from(document.querySelectorAll('.act-btn'));
+      const blueprintBtn = document.getElementById('blueprintBtn');
+      const letterboxBtn = document.getElementById('letterboxBtn');
+      const audioBtn = document.getElementById('audioBtn');
+      const cinemaBtn = document.getElementById('cinemaBtn');
+      const exitCinemaBtn = document.getElementById('exitCinemaBtn');
+      const formulaBtn = document.getElementById('formulaBtn');
+      const formulaModal = document.getElementById('formulaModal');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+      const exportCodeBtn = document.getElementById('exportCodeBtn');
+      const codeModal = document.getElementById('codeModal');
+      const closeCodeBtn = document.getElementById('closeCodeBtn');
+      const codePreview = document.getElementById('codePreview');
+      const codeTabs = Array.from(document.querySelectorAll('[data-code-tab]'));
+      const copyCodeBtn = document.getElementById('copyCodeBtn');
+      const downloadSingleBtn = document.getElementById('downloadSingleBtn');
+      const downloadAllBtn = document.getElementById('downloadAllBtn');
+      const pngBtn = document.getElementById('pngBtn');
+      const recBtn = document.getElementById('recBtn');
+      const recBanner = document.getElementById('recBanner');
+      const recText = document.getElementById('recText');
+      const toastEl = document.getElementById('toast');
+
+      const DURATION = 42.0;
+      const view = { w: 0, h: 0, dpr: 1 };
+
+      const state = {
+        time: 0.0,
+        playing: true,
+        isDragging: false,
+        showBlueprint: true,
+        showLetterbox: true,
+        cinemaMode: false,
+        audioOn: false,
+        isRecording: false,
+        mouseX: 0,
+        mouseY: 0,
+        smoothMX: 0,
+        smoothMY: 0,
+        lastTs: 0,
+        tangentHistory: [],
+        inflectionRings: [],
+        slopeHistory: new Array(80).fill(0),
+        lastCurvSign: 1,
+        areaVal: 0,
+        webglOk: false,
+      };
+
+      // Math Utilities
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const quintic = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * t * (t * (t * 6 - 15) + 10);
+      };
+
+      // 3D Vector Math
+      const vSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+      const vDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const vCross = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+      ];
+      const vNorm = (a) => {
+        const l = Math.hypot(a[0], a[1], a[2]) || 1e-6;
+        return [a[0] / l, a[1] / l, a[2] / l];
+      };
+
+      // Deterministic PRNG for 350 3D Ice-Crystal Ring Sparkles
+      function createPRNG(seed) {
+        let s = seed >>> 0;
+        return () => {
+          s += 0x6d2b79f5;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      const rand = createPRNG(20010707);
+
+      const ringSparkles = [];
+      (function buildRingSparkles() {
+        let count = 0;
+        while (count < 350) {
+          const r = lerp(1.58, 2.55, rand());
+          if (r > 2.02 && r < 2.13) continue; // Cassini Division
+          if (r > 2.35 && r < 2.38) continue; // Encke Gap
+          if (r > 2.46 && r < 2.52) continue; // Between A & F
+          ringSparkles.push({
+            r,
+            theta0: rand() * Math.PI * 2,
+            omega: 0.26 * Math.pow(r, -1.5),
+            size: 0.65 + rand() * 1.15,
+            phase: rand() * Math.PI * 2,
+            warm: rand(),
+          });
+          count++;
+        }
+      })();
+
+      // =========================================================================
+      // 1. WEBGL1 GLSL ES 1.00 ANALYTIC RAYTRACING & VOLUMETRIC LIGHTING SHADER
+      // =========================================================================
+      const VERT_SRC = `
+        attribute vec2 aPos;
+        void main() {
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+
+      const FRAG_SRC = `
+        precision highp float;
+
+        uniform vec2 uRes;
+        uniform float uTime;
+        uniform vec3 uCamPos;
+        uniform vec3 uCamTarget;
+        uniform float uFov;
+        uniform vec3 uSunDir;
+        uniform float uFade;
+        uniform float uDiamond;
+        uniform float uAurora;
+        uniform float uGodRays;
+
+        float spow(float x, float y) {
+          return pow(max(x, 1e-4), y);
+        }
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float hash31(vec3 p) {
+          p = fract(p * 0.1031);
+          p += dot(p, p.yzx + 33.33);
+          return fract((p.x + p.y) * p.z);
+        }
+
+        float noise3(vec3 x) {
+          vec3 i = floor(x);
+          vec3 f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+          float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+          float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+          float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+          float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+          float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+          float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+          float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+          float nx00 = mix(n000, n100, f.x);
+          float nx10 = mix(n010, n110, f.x);
+          float nx01 = mix(n001, n101, f.x);
+          float nx11 = mix(n011, n111, f.x);
+          return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+        }
+
+        float fbm(vec3 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise3(p);
+            p = p * 2.03 + vec3(13.1, 7.7, 5.3);
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        // Analytic Ray-Sphere Intersection
+        vec2 intersectSphere(vec3 ro, vec3 rd, vec3 center, float rad) {
+          vec3 oc = ro - center;
+          float b = dot(oc, rd);
+          float c = dot(oc, oc) - rad * rad;
+          float h = b * b - c;
+          if (h < 0.0) return vec2(-1.0);
+          h = sqrt(h);
+          return vec2(-b - h, -b + h);
+        }
+
+        // Analytic Ray-Oblate-Spheroid Intersection (Saturn polar flattening = 0.90)
+        vec2 intersectOblate(vec3 ro, vec3 rd) {
+          vec3 invS = vec3(1.0, 1.1111, 1.0);
+          vec3 roS = ro * invS;
+          vec3 rdS = rd * invS;
+          float a = dot(rdS, rdS);
+          float b = dot(roS, rdS);
+          float c = dot(roS, roS) - 1.0;
+          float h = b * b - a * c;
+          if (h < 0.0) return vec2(-1.0);
+          h = sqrt(h);
+          return vec2((-b - h) / a, (-b + h) / a);
+        }
+
+        // Upgraded Silky Anti-Aliased Piecewise Ring Optical Depth tau(r)
+        // Returns vec4(tau, colorTemp, eRingFlag, specularSilk)
+        vec4 evalRingArt(float r, float theta, float dist, float time) {
+          if (r < 1.24 || r > 4.35) return vec4(0.0);
+
+          // Analytical distance-based anti-aliasing to eliminate moire completely
+          float aaHigh = clamp(1.0 / (1.0 + dist * 0.28), 0.12, 1.0);
+          float aaMid  = clamp(1.0 / (1.0 + dist * 0.12), 0.25, 1.0);
+
+          // Smooth spiral density waves & Keplerian brushed-silk shimmer
+          float spiral = sin(2.0 * theta - r * 54.0 + time * 0.12) * aaMid;
+          float keplerAng = theta - time * 0.36 * spow(r, -1.5);
+          float silk = (0.5 + 0.5 * sin(r * 190.0 + sin(keplerAng * 6.0) * 0.6)) * aaHigh;
+
+          // D-Ring (1.24 - 1.36): gossamer whisper
+          if (r < 1.36) {
+            float t = smoothstep(1.24, 1.36, r);
+            return vec4(0.055 * t, 0.18, 0.0, 0.0);
+          }
+
+          // C-Ring / Crepe Ring (1.36 - 1.58): translucent slate-blue & smoky taupe veil
+          if (r < 1.58) {
+            float t = smoothstep(1.36, 1.41, r);
+            float fine = 0.65 + 0.22 * sin(r * 140.0) * aaMid + 0.13 * cos(r * 280.0) * aaHigh;
+            return vec4(0.20 * t * fine, 0.24, 0.0, silk * 0.25);
+          }
+
+          // B-Ring (1.58 - 2.02): rich champagne gold, warm ivory, honey ochre & radial spokes
+          if (r < 2.02) {
+            float b1 = 0.50 + 0.20 * sin(r * 42.0 + 0.4) + 0.15 * cos(r * 98.0 + spiral * 0.35) * aaMid;
+            float b2 = (0.10 * sin(r * 230.0) + 0.05 * cos(r * 410.0)) * aaHigh;
+            // Subtle radial electrostatic B-ring spokes
+            float spokeMask = smoothstep(1.64, 1.76, r) * (1.0 - smoothstep(1.88, 1.98, r));
+            float spoke = 1.0 - 0.14 * smoothstep(0.62, 0.96, sin(theta * 5.0 - time * 0.06)) * spokeMask;
+            float edge = smoothstep(1.58, 1.605, r) * (1.0 - smoothstep(2.005, 2.02, r));
+            // Sunlit golden bevel right along the Cassini Division inner cliff
+            float bevel = exp(-pow((r - 2.012) / 0.008, 2.0)) * 0.35;
+            float warm = clamp(0.64 + 0.34 * sin(r * 26.0 + 0.7) + bevel, 0.38, 1.0);
+            float tau = clamp((0.52 + 0.42 * (b1 + b2)) * spoke + bevel * 0.25, 0.28, 0.95) * edge;
+            return vec4(tau, warm, 0.0, silk * 0.95 + bevel);
+          }
+
+          // Cassini Division (2.02 - 2.13): dark chasm + razor-thin Huygens ringlet at r=2.035
+          if (r < 2.13) {
+            float huygens = exp(-pow((r - 2.035) / 0.0045, 2.0)) * 0.48;
+            return vec4(0.012 + huygens, 0.86, 0.0, huygens * 0.8);
+          }
+
+          // A-Ring (2.13 - 2.46): cool alabaster, dusty rose-gold & silver-champagne + Encke & Keeler gaps
+          if (r < 2.46) {
+            // Encke Gap at r = 2.365 with bright scalloped edge
+            if (r > 2.352 && r < 2.378) return vec4(0.01, 0.28, 0.0, 0.0);
+            // Keeler Gap at r = 2.45
+            if (r > 2.444 && r < 2.454) return vec4(0.01, 0.28, 0.0, 0.0);
+            float enckeEdge = exp(-pow((r - 2.348) / 0.006, 2.0)) * 0.28 + exp(-pow((r - 2.382) / 0.006, 2.0)) * 0.24;
+            float cassiniOuterBevel = exp(-pow((r - 2.138) / 0.008, 2.0)) * 0.30;
+            float a1 = 0.52 + 0.22 * sin(r * 74.0 + spiral * 0.65) * aaMid + 0.14 * cos(r * 210.0) * aaHigh;
+            float edge = smoothstep(2.13, 2.145, r) * (1.0 - smoothstep(2.448, 2.46, r));
+            float warm = clamp(0.48 + 0.26 * cos(r * 34.0) + cassiniOuterBevel + enckeEdge, 0.28, 0.92);
+            float tau = clamp(0.34 + 0.38 * a1 + enckeEdge * 0.3, 0.18, 0.78) * edge;
+            return vec4(tau, warm, 0.0, silk * 0.75 + enckeEdge);
+          }
+
+          // F-Ring (2.52 - 2.56): delicate braided luminous ribbon
+          if (r > 2.515 && r < 2.565) {
+            float braid = 2.54 + 0.0055 * sin(theta * 7.0 - time * 0.55);
+            float fProf = exp(-pow((r - braid) / 0.007, 2.0));
+            return vec4(0.65 * fProf, 0.94, 0.52, fProf * 1.2);
+          }
+
+          // G-Ring (2.78 - 2.95): subtle dusty golden-cyan veil
+          if (r > 2.78 && r < 2.95) {
+            float gProf = exp(-pow((r - 2.865) / 0.042, 2.0));
+            return vec4(0.14 * gProf, 0.45, 0.68, 0.0);
+          }
+
+          // E-Ring (3.15 - 4.35): broad silky icy-cyan cosmic veil fed by Enceladus
+          if (r >= 3.15 && r <= 4.35) {
+            float eProf = exp(-pow((r - 3.60) / 0.54, 2.0));
+            return vec4(0.24 * eProf, 0.14, 1.0, 0.0);
+          }
+
+          return vec4(0.0);
+        }
+
+        // Domain-Warped fBm Saturnian Gas Bands
+        vec3 evalSaturnAlbedo(vec3 n) {
+          float rot = uTime * 0.032;
+          float cr = cos(rot);
+          float sr = sin(rot);
+          vec3 q = vec3(n.x * cr - n.z * sr, n.y, n.x * sr + n.z * cr);
+
+          float lat = asin(clamp(q.y, -1.0, 1.0));
+          float lon = atan(q.z, q.x);
+
+          float w1 = fbm(vec3(lon * 1.35, lat * 4.8, 1.4));
+          float w2 = fbm(vec3(lon * 2.7 + w1 * 1.5, lat * 10.5, 4.2));
+          float latW = lat + (w1 - 0.5) * 0.10 + (w2 - 0.5) * 0.042;
+
+          float band = 0.5
+            + 0.24 * sin(latW * 15.0)
+            + 0.14 * cos(latW * 33.0 + w1 * 2.0)
+            + 0.08 * sin(latW * 64.0 - w2 * 2.8);
+          band = clamp(band, 0.0, 1.0);
+
+          vec3 colSienna = vec3(0.48, 0.36, 0.25);
+          vec3 colAmber  = vec3(0.79, 0.67, 0.49);
+          vec3 colCream  = vec3(0.94, 0.88, 0.75);
+          vec3 colPolar  = vec3(0.24, 0.34, 0.44);
+
+          vec3 col = mix(colSienna, colAmber, smoothstep(0.14, 0.62, band));
+          col = mix(col, colCream, smoothstep(0.62, 0.96, band));
+
+          // Cool slate-cyan north/south polar hexagon region
+          float polar = smoothstep(0.84, 1.42, abs(lat));
+          col = mix(col, colPolar, polar * 0.8);
+
+          // Subtle anticyclonic storm oval
+          vec2 dEye = vec2(mod(lon - 0.7 + 3.14159, 6.28318) - 3.14159, (lat + 0.30) * 1.9);
+          float eyeMask = exp(-dot(dEye, dEye) * 24.0);
+          col = mix(col, vec3(0.86, 0.64, 0.44), eyeMask * 0.6);
+
+          return col;
+        }
+
+        // Deep Space Painterly Milky Way Nebula + Realistic Stellar Color Temperatures
+        vec3 evalDeepSpace(vec3 rd) {
+          vec3 col = vec3(0.004, 0.006, 0.011);
+
+          // Subtle painterly Milky Way dust band (midnight indigo + distant warm bronze)
+          float gal = exp(-pow(dot(rd, normalize(vec3(0.24, 0.86, -0.44))) * 3.4, 2.0));
+          float n1 = fbm(rd * 3.4 + vec3(2.1, -1.2, 0.7));
+          float n2 = fbm(rd * 6.8 - vec3(1.4, 2.8, -0.9));
+          vec3 nebCol = mix(vec3(0.022, 0.032, 0.056), vec3(0.055, 0.038, 0.024), n2);
+          col += nebCol * gal * smoothstep(0.22, 0.82, n1);
+
+          // Multi-scale crisp stars with O/B blue-white, ivory, and K/M amber temperatures
+          vec3 p1 = rd * 185.0;
+          vec3 id1 = floor(p1);
+          vec3 f1 = fract(p1) - 0.5;
+          float h1 = hash31(id1);
+          if (h1 > 0.966) {
+            float d = length(f1);
+            float tw = 0.78 + 0.22 * sin(uTime * (1.2 + fract(h1 * 31.7) * 2.5) + h1 * 60.0);
+            float bri = smoothstep(0.28, 0.0, d) * spow((h1 - 0.966) / 0.034, 1.7) * tw;
+            float temp = fract(h1 * 97.3);
+            vec3 sCol = temp < 0.35 ? vec3(0.75, 0.88, 1.0) : (temp < 0.75 ? vec3(0.98, 0.96, 0.92) : vec3(1.0, 0.84, 0.64));
+            col += sCol * bri * 1.45;
+          }
+
+          vec3 p2 = rd * 350.0;
+          vec3 id2 = floor(p2);
+          vec3 f2 = fract(p2) - 0.5;
+          float h2 = hash31(id2);
+          if (h2 > 0.976) {
+            float d = length(f2);
+            float bri = smoothstep(0.24, 0.0, d) * (h2 - 0.976) / 0.024;
+            col += vec3(0.90, 0.93, 0.98) * bri * 0.65;
+          }
+
+          return col;
+        }
+
+        vec3 acesFilm(vec3 x) {
+          return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+        }
+
+        void main() {
+          vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+
+          // Camera Basis (exact match with JS 2D projection)
+          vec3 fw = normalize(uCamTarget - uCamPos);
+          vec3 rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0)));
+          vec3 up = cross(rt, fw);
+          vec3 rd = normalize(fw * uFov + rt * uv.x + up * uv.y);
+
+          vec3 sunDir = normalize(uSunDir);
+          float sunDot = max(dot(rd, sunDir), 0.0);
+          float phaseBacklit = smoothstep(0.18, 0.95, dot(-fw, sunDir));
+
+          // 1. Deep Space Backdrop
+          vec3 col = evalDeepSpace(rd);
+
+          // 2. Analytic Intersections
+          vec2 tPlanet = intersectOblate(uCamPos, rd);
+
+          float tRing = -1.0;
+          if (abs(rd.y) > 1e-4) {
+            float tr = -uCamPos.y / rd.y;
+            if (tr > 0.0) {
+              vec3 rp = uCamPos + rd * tr;
+              float rr = length(rp.xz);
+              if (rr >= 1.24 && rr <= 4.35) tRing = tr;
+            }
+          }
+
+          // Enceladus (Ice Moon inside E-ring)
+          vec3 encPos = vec3(3.38 * cos(uTime * 0.028 + 0.52), 0.03, 3.38 * sin(uTime * 0.028 + 0.52));
+          vec2 tEnc = intersectSphere(uCamPos, rd, encPos, 0.068);
+
+          // Titan (Larger distant golden hazy moon counterweight)
+          vec3 titPos = vec3(-3.65 * cos(uTime * 0.014 - 0.35), 0.52, -3.65 * sin(uTime * 0.014 - 0.35));
+          vec2 tTit = intersectSphere(uCamPos, rd, titPos, 0.195);
+
+          bool hitPlanet = (tPlanet.x > 0.0);
+          bool hitRing = (tRing > 0.0);
+          bool hitEnc = (tEnc.x > 0.0);
+          bool hitTit = (tTit.x > 0.0);
+
+          // Shade Ring Plane
+          vec4 ringRGBA = vec4(0.0);
+          if (hitRing) {
+            vec3 rp = uCamPos + rd * tRing;
+            float rr = length(rp.xz);
+            float rTheta = atan(rp.z, rp.x);
+            vec4 rInfo = evalRingArt(rr, rTheta, tRing, uTime);
+            float tau = rInfo.x;
+            if (tau > 0.002) {
+              // Feathered Atmospheric Refraction Penumbra where Saturn casts its shadow on the rings
+              vec2 sh = intersectOblate(rp, sunDir);
+              float inShadow = 1.0;
+              float amberFringe = 0.0;
+              if (sh.x > 0.0) {
+                vec3 closest = rp + sunDir * max(0.0, dot(-rp, sunDir));
+                vec3 cScaled = closest * vec3(1.0, 1.1111, 1.0);
+                float dEdge = length(cScaled);
+                inShadow = smoothstep(0.955, 1.025, dEdge);
+                // Haunting amber-copper atmospheric refraction fringe right along the penumbra terminator!
+                amberFringe = exp(-pow((dEdge - 0.992) / 0.022, 2.0)) * 0.55;
+              }
+
+              // Mie Forward Scattering (backlit translucent stained-glass rings + luminous sapphire E-ring)
+              float g = mix(0.50, 0.80, rInfo.z);
+              float mie = (1.0 - g * g) / (4.0 * 3.14159 * spow(1.0 + g * g - 2.0 * g * sunDot, 1.5));
+              float fwdBoost = 1.0 + mie * (0.48 + 2.35 * rInfo.z);
+
+              // Multi-mineral painterly ring palette
+              vec3 colCool = vec3(0.56, 0.72, 0.90);
+              vec3 colWarm = vec3(0.98, 0.86, 0.66);
+              vec3 baseRing = mix(colCool, colWarm, rInfo.y);
+              if (rInfo.z > 0.8) {
+                baseRing = mix(vec3(0.36, 0.74, 1.0), vec3(0.62, 0.54, 1.0), smoothstep(3.2, 4.2, rr));
+                tau *= (0.24 + 1.85 * phaseBacklit);
+              }
+
+              // Painterly Keplerian opposition sheen (diamond dust on brushed silk)
+              float oppSheen = (0.35 + 0.65 * spow(max(dot(-rd, sunDir), 0.0), 2.0)) * rInfo.w * inShadow;
+              vec3 refractGlow = vec3(0.95, 0.44, 0.16) * amberFringe;
+
+              vec3 litRing = baseRing * (0.02 + inShadow * (1.18 + 0.42 * phaseBacklit) * fwdBoost)
+                           + vec3(1.0, 0.95, 0.85) * oppSheen * 0.42
+                           + refractGlow;
+              ringRGBA = vec4(litRing, clamp(tau, 0.0, 0.96));
+            }
+          }
+
+          // Composite Back Ring
+          if (hitRing && (!hitPlanet || tRing > tPlanet.x)) {
+            col = mix(col, ringRGBA.rgb, ringRGBA.a);
+          }
+
+          // Composite Titan (Golden Hazy Moon + Orange-Amber Atmospheric Halo)
+          float titRayD = length(cross(titPos - uCamPos, rd));
+          if (dot(titPos - uCamPos, rd) > 0.0 && titRayD < 0.36) {
+            float tHalo = exp(-max(titRayD - 0.195, 0.0) * 16.0);
+            col += vec3(0.96, 0.62, 0.24) * tHalo * 0.28;
+          }
+          if (hitTit && (!hitPlanet || tTit.x < tPlanet.x)) {
+            vec3 tp = uCamPos + rd * tTit.x;
+            vec3 tn = normalize(tp - titPos);
+            float ndl = max(dot(tn, sunDir), 0.0);
+            float rim = spow(1.0 - max(dot(tn, -rd), 0.0), 2.4);
+            col = vec3(0.86, 0.58, 0.26) * (0.04 + ndl * 1.25) + vec3(1.0, 0.72, 0.34) * rim * (0.55 + 0.5 * ndl);
+          }
+
+          // Composite Enceladus + Cryovolcanic Ice Plume Mist
+          float encRayD = length(cross(encPos - uCamPos, rd));
+          if (dot(encPos - uCamPos, rd) > 0.0 && encRayD < 0.28) {
+            float plume = exp(-encRayD * 14.0) * (0.24 + 0.95 * phaseBacklit);
+            col += vec3(0.45, 0.82, 1.0) * plume * 0.44;
+          }
+          if (hitEnc && (!hitPlanet || tEnc.x < tPlanet.x)) {
+            vec3 ep = uCamPos + rd * tEnc.x;
+            vec3 en = normalize(ep - encPos);
+            float ndl = max(dot(en, sunDir), 0.0);
+            float rim = spow(1.0 - max(dot(en, -rd), 0.0), 2.8);
+            col = vec3(0.88, 0.94, 1.0) * (0.04 + ndl * 1.35) + vec3(0.55, 0.88, 1.0) * rim * (0.45 + 0.85 * phaseBacklit);
+          }
+
+          // Composite Sculpted Oblate Saturn
+          if (hitPlanet) {
+            vec3 sp = uCamPos + rd * tPlanet.x;
+            vec3 n = normalize(sp * vec3(1.0, 1.2345, 1.0)); // True oblate surface normal
+            float ndl = dot(n, sunDir);
+            float ndv = max(dot(n, -rd), 0.0);
+
+            // Dual-Shadow: Trace Ring Shadows onto Saturn's Oblate Cloud Bands
+            float ringShadow = 1.0;
+            if (abs(sunDir.y) > 1e-4) {
+              float tSR = -sp.y / sunDir.y;
+              if (tSR > 0.0) {
+                vec3 rHit = sp + sunDir * tSR;
+                float rDist = length(rHit.xz);
+                vec4 srInfo = evalRingArt(rDist, atan(rHit.z, rHit.x), tPlanet.x, uTime);
+                if (srInfo.z < 0.8) {
+                  ringShadow = 1.0 - clamp(srInfo.x * 0.92, 0.0, 0.90);
+                }
+              }
+            }
+
+            vec3 albedo = evalSaturnAlbedo(n);
+            float diff = max(ndl, 0.0) * ringShadow;
+            float limbDark = spow(ndv, 0.24);
+            vec3 planetCol = albedo * diff * limbDark * 1.36;
+
+            // Velvet Ring-Shine on Saturn's Night Hemisphere (sculpted warm-gold & cool-steel)
+            float nightMask = (1.0 - smoothstep(-0.16, 0.36, ndl)) * smoothstep(0.02, 0.68, abs(n.y));
+            vec3 shineTint = mix(vec3(0.95, 0.78, 0.54), vec3(0.48, 0.66, 0.88), smoothstep(0.25, 0.85, abs(n.y)));
+            planetCol += shineTint * albedo * nightMask * (0.075 + 0.16 * phaseBacklit);
+
+            // North Polar Hexagon & Shimmering Emerald-Cyan-Violet Aurora Curtains (Act III highlight)
+            if (uAurora > 0.01 && n.y > 0.70) {
+              float pLon = atan(n.z, n.x);
+              float hexR = 0.875 + 0.032 * cos(6.0 * pLon + uTime * 0.42) + 0.016 * sin(12.0 * pLon - uTime * 0.85);
+              float aurBand = exp(-pow((n.y - hexR) / 0.038, 2.0));
+              float curtains = 0.55 + 0.45 * sin(pLon * 18.0 - uTime * 2.1) * cos(pLon * 7.0 + uTime * 1.2);
+              vec3 aurCol = mix(vec3(0.18, 0.92, 0.84), vec3(0.66, 0.42, 1.0), smoothstep(0.84, 0.93, n.y));
+              planetCol += aurCol * aurBand * curtains * uAurora * 1.25;
+            }
+
+            // Rayleigh & Mie Atmospheric Limb Scattering
+            float fresnel = spow(1.0 - ndv, 3.8);
+            float sunLimb = smoothstep(-0.42, 0.45, ndl) + (0.95 + 0.7 * uDiamond) * spow(sunDot, 3.0) * phaseBacklit;
+            vec3 rayleighCol = mix(vec3(0.32, 0.68, 1.0), vec3(1.0, 0.76, 0.40), spow(sunDot, 1.9));
+            planetCol += rayleighCol * fresnel * sunLimb * (0.68 + 1.9 * phaseBacklit);
+
+            col = planetCol;
+          } else {
+            // Outer Atmospheric Corona Halo + Volumetric God-Rays piercing past Saturn & Cassini Division
+            float b = dot(-uCamPos, rd);
+            if (b > 0.0) {
+              vec3 closest = uCamPos + rd * b;
+              float d = length(closest * vec3(1.0, 1.1111, 1.0));
+              if (d > 1.0 && d < 1.34) {
+                float halo = exp(-(d - 1.0) * 26.0);
+                vec3 hCol = mix(vec3(0.35, 0.72, 1.0), vec3(1.0, 0.78, 0.44), spow(sunDot, 2.2));
+                col += hCol * halo * (0.34 + 1.65 * spow(sunDot, 1.8) + 0.95 * uDiamond);
+              }
+              if (uGodRays > 0.01 && d > 0.98) {
+                float ang = atan(closest.y, closest.x);
+                // Multi-harmonic crepuscular shafts + ring-gap piercing boost
+                float shafts = 0.5 + 0.5 * sin(ang * 13.0 + uTime * 0.22) * cos(ang * 21.0 - uTime * 0.16);
+                shafts = spow(shafts, 2.0);
+                float gapBoost = 1.0 + 0.85 * exp(-pow((d - 2.07) / 0.12, 2.0));
+                float radialFalloff = exp(-(d - 1.0) * 1.35) * spow(sunDot, 5.5);
+                vec3 rayCol = mix(vec3(0.54, 0.80, 1.0), vec3(1.0, 0.86, 0.60), shafts);
+                col += rayCol * shafts * gapBoost * radialFalloff * uGodRays * 1.45;
+              }
+            }
+          }
+
+          // Composite Front Ring
+          if (hitRing && hitPlanet && tRing < tPlanet.x) {
+            col = mix(col, ringRGBA.rgb, ringRGBA.a);
+          }
+
+          // 3. Solar Disc, Diamond Ring & Panavision Horizontal Anamorphic Lens Optics
+          if (!hitPlanet) {
+            float sunCore = exp(-spow(max(1.0 - sunDot, 0.0), 0.5) * 235.0);
+            float sunHalo = spow(sunDot, 50.0) * 0.78 + spow(sunDot, 9.0) * 0.16;
+            col += vec3(1.0, 0.95, 0.84) * (sunCore * (3.6 + 2.4 * uDiamond) + sunHalo * (0.48 + 1.5 * uDiamond));
+          }
+
+          if (uDiamond > 0.01) {
+            float sFwd = dot(sunDir, fw);
+            if (sFwd > 0.0) {
+              vec2 sunUV = vec2(dot(sunDir, rt), dot(sunDir, up)) * (uFov / sFwd);
+              vec2 dUV = uv - sunUV;
+              float streak = exp(-abs(dUV.y) * 84.0) * exp(-abs(dUV.x) * 1.55);
+              float wideGlow = exp(-abs(dUV.y) * 22.0) * exp(-abs(dUV.x) * 2.6) * 0.36;
+              float coreBurst = exp(-length(dUV) * 10.5);
+              // Subtle chromatic concentric lens ghost opposite sunUV
+              float ghostD = length(uv + sunUV * 0.55);
+              float ghostRing = exp(-pow((ghostD - 0.16) / 0.025, 2.0)) * 0.18;
+              vec3 flareCol = mix(vec3(0.36, 0.74, 1.0), vec3(1.0, 0.88, 0.64), exp(-abs(dUV.x) * 4.8));
+              col += flareCol * (streak * 1.58 + wideGlow + coreBurst * 2.3) * uDiamond;
+              col += vec3(0.45, 0.76, 1.0) * ghostRing * uDiamond;
+            }
+          }
+
+          // 4. ACES Filmic Tone Mapping + sRGB Gamma + Subtle 70mm Film Grain & Vignette
+          col *= uFade;
+          col = acesFilm(col);
+          col = vec3(spow(col.r, 1.0 / 2.2), spow(col.g, 1.0 / 2.2), spow(col.b, 1.0 / 2.2));
+
+          float grain = (hash21(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.020;
+          col += grain;
+
+          vec2 vUv = gl_FragCoord.xy / uRes - 0.5;
+          col *= 1.0 - dot(vUv, vUv) * 0.40;
+
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+      `;
+
+      let gl = null;
+      let glProg = null;
+      let uLoc = {};
+
+      function initWebGL() {
+        try {
+          gl = glCanvas.getContext('webgl', {
+            antialias: true,
+            preserveDrawingBuffer: true,
+            alpha: false,
+            powerPreference: 'high-performance',
+          });
+          if (!gl) return false;
+
+          const compile = (type, src) => {
+            const sh = gl.createShader(type);
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+              console.error('Shader error:', gl.getShaderInfoLog(sh));
+              return null;
+            }
+            return sh;
+          };
+
+          const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
+          const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
+          if (!vs || !fs) return false;
+
+          glProg = gl.createProgram();
+          gl.attachShader(glProg, vs);
+          gl.attachShader(glProg, fs);
+          gl.linkProgram(glProg);
+          if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) return false;
+
+          gl.useProgram(glProg);
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+          const aPos = gl.getAttribLocation(glProg, 'aPos');
+          gl.enableVertexAttribArray(aPos);
+          gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+          uLoc = {
+            uRes: gl.getUniformLocation(glProg, 'uRes'),
+            uTime: gl.getUniformLocation(glProg, 'uTime'),
+            uCamPos: gl.getUniformLocation(glProg, 'uCamPos'),
+            uCamTarget: gl.getUniformLocation(glProg, 'uCamTarget'),
+            uFov: gl.getUniformLocation(glProg, 'uFov'),
+            uSunDir: gl.getUniformLocation(glProg, 'uSunDir'),
+            uFade: gl.getUniformLocation(glProg, 'uFade'),
+            uDiamond: gl.getUniformLocation(glProg, 'uDiamond'),
+            uAurora: gl.getUniformLocation(glProg, 'uAurora'),
+            uGodRays: gl.getUniformLocation(glProg, 'uGodRays'),
+          };
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // =========================================================================
+      // 2. 42-SECOND FOUR-MOVEMENT CINEMATIC CHOREOGRAPHY
+      // =========================================================================
+      function getChoreography(t) {
+        const fade = quintic(0.0, 1.5, t) * (1 - quintic(40.3, 42.0, t));
+        let actIdx = 0;
+        let actTitle = '第一樂章｜〈晨曦星環 · 片段函數與連續秩序〉';
+        let actSub = '抗鋸齒多礦物星環、大氣折射琥珀半影與細絲狀環影橫跨扁球雲帶';
+
+        if (t >= 31.5) {
+          actIdx = 3;
+          actTitle = '第四樂章｜〈朔望日蝕 · 傅立葉日冕與無垠收束〉';
+          actSub = '太陽掠過土星上緣爆發鑽石環與穿透環縫的體積聖光，石碑與星體歸於朔望';
+        } else if (t >= 21.0) {
+          actIdx = 2;
+          actTitle = '第三樂章｜〈土星陰影 · 極座標定積分與逆光極光〉';
+          actSub = '176° 逆光點亮冰藍 E 環、北極六角極光與克卜勒定積分扇，遠方浮現暗淡藍點';
+        } else if (t >= 10.5) {
+          actIdx = 1;
+          actTitle = '第二樂章｜〈軌道華爾滋 · 隱函數微分與曲率交響〉';
+          actSub = '鏡頭攀升俯瞰全環系與泰坦，雙探測器沿卡西尼卵形線編織切線光網與曲率漣漪';
+        }
+
+        let camPos = [1.45, 0.38, 2.95];
+        let camTarget = [0.52, -0.02, 0.0];
+        let sunDir = [0.80, 0.30, 0.52];
+        const fov = 1.55;
+
+        if (t < 10.5) {
+          const u = quintic(0, 10.5, t);
+          camPos = [lerp(1.40, 1.65, u), lerp(0.38, 0.72, u), lerp(2.86, 3.65, u)];
+          camTarget = [lerp(0.52, 0.36, u), lerp(-0.02, 0.02, u), 0.0];
+          sunDir = [lerp(0.84, 0.56, u), lerp(0.32, 0.24, u), lerp(0.46, 0.14, u)];
+        } else if (t < 21.0) {
+          const u = quintic(10.5, 21.0, t);
+          camPos = [lerp(1.65, 0.40, u), lerp(0.72, 1.65, u), lerp(3.65, 5.45, u)];
+          camTarget = [lerp(0.36, 0.04, u), lerp(0.02, -0.04, u), 0.0];
+          sunDir = [lerp(0.56, -0.14, u), lerp(0.24, 0.08, u), lerp(0.14, -0.84, u)];
+        } else if (t < 31.5) {
+          const u = quintic(21.0, 31.5, t);
+          camPos = [lerp(0.40, -0.16, u), lerp(1.65, 0.76, u), lerp(5.45, 5.90, u)];
+          camTarget = [lerp(0.04, 0.0, u), lerp(-0.04, 0.02, u), 0.0];
+          sunDir = [lerp(-0.14, 0.02, u), lerp(0.08, -0.11, u), lerp(-0.84, -0.994, u)];
+        } else {
+          const u = quintic(31.5, 42.0, t);
+          const peek = quintic(31.8, 37.6, t);
+          camPos = [lerp(-0.16, -0.06, u), lerp(0.76, 0.56, u), lerp(5.90, 5.72, u)];
+          camTarget = [0.0, 0.05, 0.0];
+          sunDir = [lerp(0.02, 0.068, peek), lerp(-0.11, 0.070, peek), -0.995];
+        }
+
+        const mx = state.isRecording ? 0 : state.smoothMX;
+        const my = state.isRecording ? 0 : state.smoothMY;
+        camPos[0] += mx * 0.26;
+        camPos[1] -= my * 0.16;
+        sunDir = vNorm(sunDir);
+
+        const fw = vNorm(vSub(camTarget, camPos));
+        const phaseDeg = (Math.acos(clamp(vDot([-fw[0], -fw[1], -fw[2]], sunDir), -1, 1)) * 180) / Math.PI;
+
+        const diamond = quintic(33.0, 37.2, t) * (1 - 0.42 * quintic(39.4, 42.0, t));
+        const aurora = quintic(20.5, 24.5, t) * (1 - 0.55 * quintic(35.5, 42.0, t));
+        const godRays = quintic(31.8, 36.8, t) * (1 - 0.42 * quintic(39.5, 42.0, t));
+        const stationAlpha = (1 - 0.5 * quintic(21.0, 29.0, t) + 0.45 * quintic(32.5, 36.0, t)) * fade;
+        const monolithRise = quintic(23.5, 32.5, t);
+        const earthAlpha = quintic(22.5, 25.5, t) * (1 - quintic(32.0, 35.0, t)) * fade;
+        const tangentAlpha = quintic(10.5, 13.0, t) * (1 - 0.65 * quintic(26.5, 32.0, t)) * fade;
+        const integralAlpha = quintic(21.0, 23.5, t) * (1 - quintic(31.8, 34.5, t)) * fade;
+        const halAlpha = quintic(38.2, 40.2, t) * (1 - quintic(41.0, 42.0, t));
+
+        return {
+          t, fade, actIdx, actTitle, actSub,
+          camPos, camTarget, fov, sunDir, phaseDeg,
+          diamond, aurora, godRays, stationAlpha, monolithRise, earthAlpha,
+          tangentAlpha, integralAlpha, halAlpha,
+        };
+      }
+
+      // Exact 3D-to-2D Projection matching GLSL Camera
+      function project3D(pt, c) {
+        const fw = vNorm(vSub(c.camTarget, c.camPos));
+        const rt = vNorm(vCross(fw, [0, 1, 0]));
+        const up = vCross(rt, fw);
+        const rel = vSub(pt, c.camPos);
+        const z = vDot(rel, fw);
+        if (z <= 0.1) return null;
+        const x = vDot(rel, rt);
+        const y = vDot(rel, up);
+        const scale = (c.fov / z) * view.h;
+        return {
+          sx: view.w * 0.5 + x * scale,
+          sy: view.h * 0.5 - y * scale,
+          z,
+          scale,
+        };
+      }
+
+      // =========================================================================
+      // 3. EXACT CALCULUS ENGINE (CASSINI OVAL, IMPLICIT TANGENT, CURVATURE)
+      // =========================================================================
+      const CAS_A = 1.65;
+      const CAS_B = 1.65 * 1.16;
+
+      function evalCassini(theta) {
+        const a2 = CAS_A * CAS_A;
+        const a4 = a2 * a2;
+        const b4 = Math.pow(CAS_B, 4);
+        const disc = Math.max(0, b4 - a4 * Math.pow(Math.sin(2 * theta), 2));
+        const r = Math.sqrt(Math.max(0, a2 * Math.cos(2 * theta) + Math.sqrt(disc)));
+        return { x: r * Math.cos(theta), z: r * Math.sin(theta), r };
+      }
+
+      function getImplicitCalc(x, z) {
+        const a2 = CAS_A * CAS_A;
+        const r2 = x * x + z * z;
+        const Fx = 4 * x * (r2 - a2);
+        const Fz = 4 * z * (r2 + a2);
+        const mag = Math.hypot(Fx, Fz) || 1e-6;
+        const tx = -Fz / mag;
+        const tz = Fx / mag;
+        const slope = Math.abs(tx) > 1e-4 ? tz / tx : Infinity;
+
+        const Fxx = 12 * x * x + 4 * z * z - 4 * a2;
+        const Fzz = 4 * x * x + 12 * z * z + 4 * a2;
+        const Fxz = 8 * x * z;
+        const num = -(Fxx * Fz * Fz - 2 * Fxz * Fx * Fz + Fzz * Fx * Fx);
+        const signedKappa = num / (Math.pow(mag, 3) || 1e-6);
+        return { tx, tz, slope, signedKappa, absKappa: Math.abs(signedKappa) };
+      }
+
+      // =========================================================================
+      // 4. SYNCHRONIZED 2D MEGASTRUCTURES & CALCULUS ART OVERLAY
+      // =========================================================================
+      function draw2DOverlay(c, probePt, probeCalc, thetaNow) {
+        cCtx.clearRect(0, 0, view.w, view.h);
+        const pCenter = project3D([0, 0, 0], c);
+
+        // 1. 350 Depth-Occluded Keplerian Ice-Crystal Ring Sparkles
+        if (c.fade > 0.04) {
+          cCtx.save();
+          cCtx.globalCompositeOperation = 'lighter';
+          for (const sp of ringSparkles) {
+            const ang = sp.theta0 + c.t * sp.omega;
+            const wx = Math.cos(ang) * sp.r;
+            const wz = Math.sin(ang) * sp.r;
+            const pr = project3D([wx, 0.006, wz], c);
+            if (!pr) continue;
+            // Occlude behind Saturn's oblate sphere
+            if (pCenter && pr.z > pCenter.z) {
+              const dx = (pr.sx - pCenter.sx) / pCenter.scale;
+              const dy = (pr.sy - pCenter.sy) / (pCenter.scale * 0.90);
+              if (dx * dx + dy * dy < 1.02) continue;
+            }
+            const tw = Math.pow(0.5 + 0.5 * Math.sin(c.t * 3.8 + sp.phase + ang * 3.0), 3);
+            const alpha = (0.12 + 0.58 * tw) * c.fade;
+            cCtx.fillStyle = sp.warm > 0.45 ? `rgba(252, 236, 198, ${alpha})` : `rgba(176, 224, 255, ${alpha})`;
+            cCtx.beginPath();
+            cCtx.arc(pr.sx, pr.sy, sp.size * (0.65 + tw * 0.7), 0, Math.PI * 2);
+            cCtx.fill();
+          }
+          cCtx.restore();
+        }
+
+        // 2. Rotating Double-Ring Space Station (2001 Tribute)
+        if (c.stationAlpha > 0.01) {
+          const sp = project3D([1.58, 0.28, 0.85], c);
+          if (sp) {
+            const rOut = 0.095 * sp.scale;
+            const rIn = 0.060 * sp.scale;
+            const rHub = 0.018 * sp.scale;
+            const rot = c.t * 0.25;
+            cCtx.save();
+            cCtx.translate(sp.sx, sp.sy);
+            cCtx.rotate(-0.32);
+
+            cCtx.strokeStyle = `rgba(243, 238, 228, ${0.42 * c.stationAlpha})`;
+            cCtx.lineWidth = 1.05;
+            cCtx.beginPath();
+            cCtx.moveTo(0, -rOut * 0.44);
+            cCtx.lineTo(0, rOut * 0.44);
+            cCtx.stroke();
+
+            cCtx.scale(1.0, 0.42);
+
+            // Spokes
+            cCtx.strokeStyle = `rgba(243, 238, 228, ${0.46 * c.stationAlpha})`;
+            cCtx.lineWidth = 0.95;
+            for (let k = 0; k < 8; k++) {
+              const th = rot + (k / 8) * Math.PI * 2;
+              cCtx.beginPath();
+              cCtx.moveTo(rHub * Math.cos(th), rHub * Math.sin(th));
+              cCtx.lineTo(rOut * Math.cos(th), rOut * Math.sin(th));
+              cCtx.stroke();
+            }
+
+            // Lit metallic rings
+            const rg = cCtx.createLinearGradient(-rOut, -rOut, rOut, rOut);
+            rg.addColorStop(0, `rgba(243, 238, 228, ${0.95 * c.stationAlpha})`);
+            rg.addColorStop(0.5, `rgba(228, 194, 135, ${0.58 * c.stationAlpha})`);
+            rg.addColorStop(1, `rgba(24, 34, 52, ${0.58 * c.stationAlpha})`);
+            cCtx.strokeStyle = rg;
+            cCtx.lineWidth = Math.max(1.8, rOut * 0.085);
+            cCtx.beginPath();
+            cCtx.arc(0, 0, rOut, 0, Math.PI * 2);
+            cCtx.stroke();
+
+            cCtx.lineWidth = Math.max(1.2, rOut * 0.052);
+            cCtx.beginPath();
+            cCtx.arc(0, 0, rIn, 0, Math.PI * 2);
+            cCtx.stroke();
+
+            // Interior window slits
+            for (let k = 0; k < 16; k++) {
+              const th = rot + (k / 16) * Math.PI * 2;
+              cCtx.beginPath();
+              cCtx.arc(rOut * Math.cos(th), rOut * Math.sin(th), 1.0, 0, Math.PI * 2);
+              cCtx.fillStyle = `rgba(248, 222, 168, ${0.82 * c.stationAlpha})`;
+              cCtx.fill();
+            }
+
+            // Hub + blinking crimson beacon
+            cCtx.beginPath();
+            cCtx.arc(0, 0, rHub, 0, Math.PI * 2);
+            cCtx.fillStyle = '#060a14';
+            cCtx.fill();
+            const blink = 0.4 + 0.6 * Math.sin(c.t * 3.4);
+            cCtx.beginPath();
+            cCtx.arc(0, 0, 1.8, 0, Math.PI * 2);
+            cCtx.fillStyle = `rgba(214, 58, 58, ${blink * c.stationAlpha})`;
+            cCtx.fill();
+            cCtx.restore();
+          }
+        }
+
+        // 3. 1:4:9 Black Monolith + Einstein Lensing Arc in Movement 4
+        if (c.monolithRise > 0.01) {
+          const my = lerp(-1.85, 0.04, c.monolithRise);
+          const mp = project3D([0.0, my, 1.88], c);
+          if (mp) {
+            const w = 0.135 * mp.scale;
+            const h = w * 2.25;
+            cCtx.save();
+
+            if (c.diamond > 0.05) {
+              cCtx.save();
+              cCtx.globalCompositeOperation = 'lighter';
+              cCtx.strokeStyle = `rgba(124, 200, 255, ${0.38 * c.diamond})`;
+              cCtx.lineWidth = 1.1;
+              cCtx.beginPath();
+              cCtx.arc(mp.sx, mp.sy, h * 0.62, -Math.PI * 0.72, -Math.PI * 0.28);
+              cCtx.stroke();
+              cCtx.restore();
+            }
+
+            cCtx.fillStyle = '#000000';
+            cCtx.fillRect(mp.sx - w * 0.5, mp.sy - h * 0.5, w, h);
+
+            const rimA = (0.38 + 0.62 * c.diamond) * c.fade;
+            const rimG = cCtx.createLinearGradient(mp.sx, mp.sy - h * 0.5, mp.sx, mp.sy + h * 0.5);
+            rimG.addColorStop(0, `rgba(255, 244, 212, ${rimA})`);
+            rimG.addColorStop(0.28, `rgba(124, 200, 255, ${rimA * 0.52})`);
+            rimG.addColorStop(1, `rgba(243, 238, 228, ${rimA * 0.16})`);
+            cCtx.strokeStyle = rimG;
+            cCtx.lineWidth = 1.2;
+            cCtx.strokeRect(mp.sx - w * 0.5, mp.sy - h * 0.5, w, h);
+            cCtx.restore();
+          }
+        }
+
+        // 4. Pale Blue Dot (Earth · 1.44 Billion KM) in Movement 3
+        if (c.earthAlpha > 0.01) {
+          const ep = project3D([2.96, -0.10, -1.05], c);
+          if (ep) {
+            const a = c.earthAlpha;
+            cCtx.save();
+            const eg = cCtx.createRadialGradient(ep.sx, ep.sy, 0.5, ep.sx, ep.sy, 12);
+            eg.addColorStop(0, `rgba(235, 248, 255, ${a})`);
+            eg.addColorStop(0.28, `rgba(124, 200, 255, ${0.78 * a})`);
+            eg.addColorStop(1, 'rgba(124, 200, 255, 0)');
+            cCtx.fillStyle = eg;
+            cCtx.beginPath();
+            cCtx.arc(ep.sx, ep.sy, 12, 0, Math.PI * 2);
+            cCtx.fill();
+
+            cCtx.strokeStyle = `rgba(124, 200, 255, ${0.62 * a})`;
+            cCtx.lineWidth = 0.85;
+            cCtx.beginPath();
+            cCtx.arc(ep.sx, ep.sy, 9.5, 0, Math.PI * 2);
+            cCtx.moveTo(ep.sx + 10, ep.sy);
+            cCtx.lineTo(ep.sx + 26, ep.sy - 12);
+            cCtx.stroke();
+
+            cCtx.fillStyle = `rgba(220, 240, 255, ${0.88 * a})`;
+            cCtx.font = '10px "SF Mono", "JetBrains Mono", monospace';
+            cCtx.fillText('EARTH · 1.44 BILLION KM', ep.sx + 30, ep.sy - 9);
+            cCtx.restore();
+          }
+        }
+
+        // 5. Toggleable Astronomical Calculus Blueprint
+        if (state.showBlueprint) {
+          cCtx.save();
+          cCtx.globalCompositeOperation = 'lighter';
+
+          // 5A. Movement 1: Radial Piecewise Optical-Depth Callout Ticks τ(r)
+          const act1Fade = (1 - quintic(9.0, 12.0, c.t)) * c.fade;
+          if (act1Fade > 0.02) {
+            const marks = [
+              { r: 1.46, label: 'C-RING τ(r)' },
+              { r: 1.80, label: 'B-RING' },
+              { r: 2.07, label: 'CASSINI GAP τ=0' },
+              { r: 2.30, label: 'A-RING' },
+            ];
+            cCtx.font = '9.5px "SF Mono", "JetBrains Mono", monospace';
+            for (const m of marks) {
+              const p = project3D([m.r, 0.02, 0.35], c);
+              if (!p) continue;
+              cCtx.strokeStyle = `rgba(228, 194, 135, ${0.52 * act1Fade})`;
+              cCtx.lineWidth = 0.85;
+              cCtx.beginPath();
+              cCtx.moveTo(p.sx, p.sy);
+              cCtx.lineTo(p.sx + 8, p.sy - 18);
+              cCtx.stroke();
+              cCtx.fillStyle = `rgba(243, 238, 228, ${0.72 * act1Fade})`;
+              cCtx.fillText(m.label, p.sx + 11, p.sy - 20);
+            }
+          }
+
+          // 5B. Movement 2: 3D-Projected Cassini Oval Equipotential Family & Dual Tangent Envelope
+          if (c.tangentAlpha > 0.01) {
+            cCtx.beginPath();
+            let started = false;
+            for (let i = 0; i <= 140; i++) {
+              const ev = evalCassini((i / 140) * Math.PI * 2);
+              const pr = project3D([ev.x, 0.02, ev.z], c);
+              if (!pr) continue;
+              if (!started) { cCtx.moveTo(pr.sx, pr.sy); started = true; }
+              else cCtx.lineTo(pr.sx, pr.sy);
+            }
+            cCtx.closePath();
+            cCtx.strokeStyle = `rgba(228, 194, 135, ${0.26 * c.tangentAlpha})`;
+            cCtx.lineWidth = 0.9;
+            cCtx.stroke();
+
+            // Tangent Envelope Web (Gold + Ice Blue)
+            const len = state.tangentHistory.length;
+            for (let i = 0; i < len; i++) {
+              const h = state.tangentHistory[i];
+              const frac = (i + 1) / len;
+              const dec = Math.pow(frac, 2.2) * c.tangentAlpha;
+              if (dec < 0.005) continue;
+              const p1 = project3D([h.x1, 0.02, h.z1], c);
+              const p2 = project3D([h.x2, 0.02, h.z2], c);
+              if (!p1 || !p2) continue;
+              const g = cCtx.createLinearGradient(p1.sx, p1.sy, p2.sx, p2.sy);
+              if (h.side === 0) {
+                g.addColorStop(0, 'rgba(228, 194, 135, 0)');
+                g.addColorStop(0.5, `rgba(248, 232, 198, ${dec * 0.48})`);
+                g.addColorStop(1, 'rgba(228, 194, 135, 0)');
+              } else {
+                g.addColorStop(0, 'rgba(124, 200, 255, 0)');
+                g.addColorStop(0.5, `rgba(170, 226, 255, ${dec * 0.44})`);
+                g.addColorStop(1, 'rgba(124, 200, 255, 0)');
+              }
+              cCtx.strokeStyle = g;
+              cCtx.lineWidth = i >= len - 2 ? 1.6 : 0.78;
+              cCtx.beginPath();
+              cCtx.moveTo(p1.sx, p1.sy);
+              cCtx.lineTo(p2.sx, p2.sy);
+              cCtx.stroke();
+            }
+
+            // Active Conjugate Probes
+            for (const sgn of [1, -1]) {
+              const pp = project3D([probePt.x * sgn, 0.02, probePt.z * sgn], c);
+              if (pp) {
+                const pg = cCtx.createRadialGradient(pp.sx, pp.sy, 0.5, pp.sx, pp.sy, 11);
+                pg.addColorStop(0, '#ffffff');
+                pg.addColorStop(0.35, sgn > 0 ? 'rgba(228,194,135,0.8)' : 'rgba(124,200,255,0.8)');
+                pg.addColorStop(1, 'rgba(0,0,0,0)');
+                cCtx.fillStyle = pg;
+                cCtx.beginPath();
+                cCtx.arc(pp.sx, pp.sy, 11, 0, Math.PI * 2);
+                cCtx.fill();
+              }
+            }
+          }
+
+          // 5C. Second-Derivative Inflection Point Ripples
+          for (let i = state.inflectionRings.length - 1; i >= 0; i--) {
+            const rp = state.inflectionRings[i];
+            if (state.playing) { rp.r += 1.0; rp.a *= 0.965; }
+            if (rp.a < 0.015) { state.inflectionRings.splice(i, 1); continue; }
+            const sp = project3D([rp.x, 0.02, rp.z], c);
+            if (sp) {
+              cCtx.strokeStyle = `rgba(228, 194, 135, ${rp.a * c.fade})`;
+              cCtx.lineWidth = 1.25;
+              cCtx.beginPath();
+              cCtx.arc(sp.sx, sp.sy, rp.r, 0, Math.PI * 2);
+              cCtx.stroke();
+            }
+          }
+
+          // 5D. Movement 3: Dual Symmetric Keplerian Polar Definite Integral Aurora Fans
+          if (c.integralAlpha > 0.01) {
+            const span = 1.15;
+            const steps = 36;
+            const dTh = span / steps;
+            const origin = project3D([0, 0.02, 0], c);
+            let totalArea = 0;
+
+            for (const offset of [0, Math.PI]) {
+              const thStart = thetaNow + offset - span;
+              const pts = [];
+              for (let i = 0; i <= steps; i++) {
+                const th = thStart + i * dTh;
+                const ev = evalCassini(th);
+                if (i < steps && offset === 0) totalArea += 0.5 * ev.r * ev.r * dTh;
+                const pr = project3D([ev.x, 0.02, ev.z], c);
+                if (pr) pts.push(pr);
+              }
+              if (origin && pts.length > 2) {
+                cCtx.beginPath();
+                cCtx.moveTo(origin.sx, origin.sy);
+                for (const pt of pts) cCtx.lineTo(pt.sx, pt.sy);
+                cCtx.closePath();
+
+                const fg = cCtx.createRadialGradient(origin.sx, origin.sy, 12, origin.sx, origin.sy, 290);
+                if (offset === 0) {
+                  fg.addColorStop(0, `rgba(124, 200, 255, ${0.28 * c.integralAlpha})`);
+                  fg.addColorStop(0.55, `rgba(228, 194, 135, ${0.18 * c.integralAlpha})`);
+                  fg.addColorStop(1, 'rgba(243, 238, 228, 0.04)');
+                } else {
+                  fg.addColorStop(0, `rgba(148, 128, 255, ${0.22 * c.integralAlpha})`);
+                  fg.addColorStop(0.55, `rgba(124, 200, 255, ${0.15 * c.integralAlpha})`);
+                  fg.addColorStop(1, 'rgba(243, 238, 228, 0.03)');
+                }
+                cCtx.fillStyle = fg;
+                cCtx.fill();
+
+                cCtx.beginPath();
+                pts.forEach((pt, idx) => (idx === 0 ? cCtx.moveTo(pt.sx, pt.sy) : cCtx.lineTo(pt.sx, pt.sy)));
+                cCtx.strokeStyle = `rgba(243, 238, 228, ${0.58 * c.integralAlpha})`;
+                cCtx.lineWidth = 1.25;
+                cCtx.stroke();
+              }
+            }
+            state.areaVal = totalArea;
+          } else {
+            state.areaVal = 0;
+          }
+
+          // 5E. Movement 4: Syzygy Axis, Multi-Harmonic Fourier Corona & Final HAL Crimson Glint
+          if (c.diamond > 0.03 && pCenter) {
+            const syzG = cCtx.createLinearGradient(pCenter.sx, pCenter.sy - view.h * 0.42, pCenter.sx, pCenter.sy + view.h * 0.42);
+            syzG.addColorStop(0, 'rgba(124, 200, 255, 0)');
+            syzG.addColorStop(0.5, `rgba(243, 238, 228, ${0.32 * c.diamond})`);
+            syzG.addColorStop(1, 'rgba(124, 200, 255, 0)');
+            cCtx.strokeStyle = syzG;
+            cCtx.lineWidth = 0.9;
+            cCtx.beginPath();
+            cCtx.moveTo(pCenter.sx, pCenter.sy - view.h * 0.42);
+            cCtx.lineTo(pCenter.sx, pCenter.sy + view.h * 0.42);
+            cCtx.stroke();
+
+            for (let layer = 0; layer < 3; layer++) {
+              cCtx.beginPath();
+              const baseR = pCenter.scale * (1.05 + layer * 0.14);
+              for (let i = 0; i <= 140; i++) {
+                const th = (i / 140) * Math.PI * 2;
+                const mod =
+                  Math.cos(5 * th - c.t * 0.75 + layer * 1.1) * (8 + layer * 4) +
+                  Math.sin(11 * th + c.t * 1.15) * (4 + layer * 2) +
+                  Math.cos(17 * th - c.t * 1.6) * 2.2;
+                const rx = pCenter.sx + Math.cos(th) * (baseR + mod * c.diamond);
+                const ry = pCenter.sy + Math.sin(th) * (baseR + mod * c.diamond);
+                if (i === 0) cCtx.moveTo(rx, ry);
+                else cCtx.lineTo(rx, ry);
+              }
+              cCtx.closePath();
+              cCtx.strokeStyle =
+                layer === 0
+                  ? `rgba(255, 242, 212, ${0.42 * c.diamond})`
+                  : `rgba(124, 200, 255, ${(0.28 - layer * 0.07) * c.diamond})`;
+              cCtx.lineWidth = 1.4 - layer * 0.3;
+              cCtx.stroke();
+            }
+          }
+
+          if (c.halAlpha > 0.01) {
+            const hp = project3D([0, 0.04, 1.88], c);
+            if (hp) {
+              const hg = cCtx.createRadialGradient(hp.sx, hp.sy, 1, hp.sx, hp.sy, 26);
+              hg.addColorStop(0, `rgba(255, 224, 204, ${0.9 * c.halAlpha})`);
+              hg.addColorStop(0.24, `rgba(214, 58, 58, ${0.72 * c.halAlpha})`);
+              hg.addColorStop(1, 'rgba(214, 58, 58, 0)');
+              cCtx.fillStyle = hg;
+              cCtx.beginPath();
+              cCtx.arc(hp.sx, hp.sy, 26, 0, Math.PI * 2);
+              cCtx.fill();
+            }
+          }
+
+          cCtx.restore();
+        }
+
+        // 6. 2.20:1 70mm Super Panavision Letterbox
+        if (state.showLetterbox) {
+          const targetH = view.w / 2.20;
+          if (view.h > targetH + 4) {
+            const barH = (view.h - targetH) * 0.5;
+            cCtx.fillStyle = '#000000';
+            cCtx.fillRect(0, 0, view.w, barH);
+            cCtx.fillRect(0, view.h - barH, view.w, barH);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 5. MAIN 60FPS RENDER LOOP & OSCILLOSCOPE SYNC
+      // =========================================================================
+      const compCanvas = document.createElement('canvas');
+      const compCtx = compCanvas.getContext('2d');
+
+      function animate(ts) {
+        if (!state.lastTs) state.lastTs = ts;
+        const dt = Math.min((ts - state.lastTs) / 1000, 0.05);
+        state.lastTs = ts;
+
+        state.smoothMX += (state.mouseX - state.smoothMX) * 0.05;
+        state.smoothMY += (state.mouseY - state.smoothMY) * 0.05;
+
+        if (state.playing && !state.isDragging) {
+          state.time += dt;
+          if (state.time >= DURATION) {
+            if (state.isRecording) stopRecording();
+            state.time = state.time % DURATION;
+            state.tangentHistory.length = 0;
+            state.inflectionRings.length = 0;
+          }
+        }
+
+        const c = getChoreography(state.time);
+        const thetaNow = state.time * 0.32;
+        const probePt = evalCassini(thetaNow);
+        const probeCalc = getImplicitCalc(probePt.x, probePt.z);
+
+        // Inflection Point Detection (d²y/dx² = 0)
+        const curSign = Math.sign(probeCalc.signedKappa);
+        if (state.playing && curSign !== 0 && curSign !== state.lastCurvSign && c.tangentAlpha > 0.1) {
+          state.inflectionRings.push({ x: probePt.x, z: probePt.z, r: 5, a: 0.88 });
+          state.inflectionRings.push({ x: -probePt.x, z: -probePt.z, r: 5, a: 0.88 });
+        }
+        if (curSign !== 0) state.lastCurvSign = curSign;
+
+        // Tangent History
+        if (state.playing && !state.isDragging && c.tangentAlpha > 0.04) {
+          const halfL = 1.72;
+          state.tangentHistory.push(
+            {
+              x1: probePt.x - probeCalc.tx * halfL,
+              z1: probePt.z - probeCalc.tz * halfL,
+              x2: probePt.x + probeCalc.tx * halfL,
+              z2: probePt.z + probeCalc.tz * halfL,
+              side: 0,
+            },
+            {
+              x1: -probePt.x + probeCalc.tx * halfL,
+              z1: -probePt.z + probeCalc.tz * halfL,
+              x2: -probePt.x - probeCalc.tx * halfL,
+              z2: -probePt.z - probeCalc.tz * halfL,
+              side: 1,
+            }
+          );
+          while (state.tangentHistory.length > 140) state.tangentHistory.shift();
+        }
+
+        // Render WebGL1
+        if (state.webglOk && gl) {
+          gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+          gl.uniform2f(uLoc.uRes, glCanvas.width, glCanvas.height);
+          gl.uniform1f(uLoc.uTime, c.t);
+          gl.uniform3f(uLoc.uCamPos, c.camPos[0], c.camPos[1], c.camPos[2]);
+          gl.uniform3f(uLoc.uCamTarget, c.camTarget[0], c.camTarget[1], c.camTarget[2]);
+          gl.uniform1f(uLoc.uFov, c.fov);
+          gl.uniform3f(uLoc.uSunDir, c.sunDir[0], c.sunDir[1], c.sunDir[2]);
+          gl.uniform1f(uLoc.uFade, c.fade);
+          gl.uniform1f(uLoc.uDiamond, c.diamond);
+          gl.uniform1f(uLoc.uAurora, c.aurora);
+          gl.uniform1f(uLoc.uGodRays, c.godRays);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+
+        // Render Synchronized 2D Layer
+        cCtx.save();
+        cCtx.scale(view.dpr, view.dpr);
+        draw2DOverlay(c, probePt, probeCalc, thetaNow);
+        cCtx.restore();
+
+        // Composite for Recording
+        if (state.isRecording) {
+          compCtx.drawImage(glCanvas, 0, 0, compCanvas.width, compCanvas.height);
+          compCtx.drawImage(calcCanvas, 0, 0, compCanvas.width, compCanvas.height);
+          recText.textContent = `正在錄製 42 秒雙層合成影片：${c.t.toFixed(1).padStart(4, '0')}s / 42.0s`;
+        }
+
+        // Sync HUD & Oscilloscope
+        actTitleEl.textContent = c.actTitle;
+        actSubEl.textContent = c.actSub;
+        actBtns.forEach((b, i) => b.classList.toggle('active', i === c.actIdx));
+
+        valTime.textContent = `${c.t.toFixed(2).padStart(5, '0')} s`;
+        valRatio.textContent = ((Math.pow(CAS_B, 4) - Math.pow(CAS_A, 4)) / Math.pow(CAS_A, 4)).toFixed(3);
+        valSlope.textContent = Number.isFinite(probeCalc.slope) ? probeCalc.slope.toFixed(3) : '∞';
+        valCurv.textContent = probeCalc.absKappa.toFixed(3);
+        valArea.textContent = `${state.areaVal.toFixed(3)} u²`;
+        valPhase.textContent = `${c.phaseDeg.toFixed(1)}°`;
+
+        const normSlope = Number.isFinite(probeCalc.slope) ? Math.atan(probeCalc.slope) / (Math.PI / 2) : 1.0;
+        if (state.playing) {
+          state.slopeHistory.push(normSlope);
+          if (state.slopeHistory.length > 80) state.slopeHistory.shift();
+        }
+        const sw = scopeCanvas.width;
+        const sh = scopeCanvas.height;
+        sCtx.clearRect(0, 0, sw, sh);
+        sCtx.strokeStyle = 'rgba(243, 238, 228, 0.14)';
+        sCtx.beginPath();
+        sCtx.moveTo(0, sh * 0.5);
+        sCtx.lineTo(sw, sh * 0.5);
+        sCtx.stroke();
+        sCtx.strokeStyle = '#7cc8ff';
+        sCtx.lineWidth = 1.4;
+        sCtx.beginPath();
+        state.slopeHistory.forEach((v, i) => {
+          const x = (i / (state.slopeHistory.length - 1)) * sw;
+          const y = sh * 0.5 - v * (sh * 0.42);
+          if (i === 0) sCtx.moveTo(x, y);
+          else sCtx.lineTo(x, y);
+        });
+        sCtx.stroke();
+
+        const pct = (c.t / DURATION) * 100;
+        scrubberFill.style.width = `${pct}%`;
+        scrubberThumb.style.left = `${pct}%`;
+        timeReadout.textContent = `${c.t.toFixed(1).padStart(4, '0')}s / 42.0s`;
+
+        if (state.audioOn) updateAudio(c);
+
+        requestAnimationFrame(animate);
+      }
+
+      // =========================================================================
+      // 6. WEB AUDIO DEEP-SPACE PIPE ORGAN & ORCHESTRAL SYNTH
+      // =========================================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let lpFilter = null;
+
+      function initAudio() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.0001;
+
+        lpFilter = audioCtx.createBiquadFilter();
+        lpFilter.type = 'lowpass';
+        lpFilter.frequency.value = 240;
+        lpFilter.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        // Open-fifth C-G-D-A cosmic organ chord
+        const voices = [
+          { f: 32.70, type: 'sine', g: 0.22 },
+          { f: 49.00, type: 'sine', g: 0.16 },
+          { f: 65.41, type: 'sawtooth', g: 0.048 },
+          { f: 98.00, type: 'triangle', g: 0.075 },
+          { f: 146.83, type: 'sine', g: 0.045 },
+          { f: 220.00, type: 'triangle', g: 0.025 },
+        ];
+        voices.forEach((v) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = v.type;
+          osc.frequency.value = v.f;
+          g.gain.value = v.g;
+          osc.connect(g);
+          g.connect(lpFilter);
+          osc.start();
+        });
+      }
+
+      function updateAudio(c) {
+        if (!audioCtx || !lpFilter) return;
+        const cutoff = 200 + c.actIdx * 95 + c.diamond * 440;
+        lpFilter.frequency.setTargetAtTime(cutoff, audioCtx.currentTime, 0.35);
+      }
+
+      // =========================================================================
+      // 7. CONTROLS, SPLIT HTML/CSS/JS EXPORT, PNG & 42s WEBM RECORDING
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200);
+      }
+
+      function resize() {
+        view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        view.w = window.innerWidth;
+        view.h = window.innerHeight;
+        glCanvas.width = Math.round(view.w * view.dpr);
+        glCanvas.height = Math.round(view.h * view.dpr);
+        calcCanvas.width = Math.round(view.w * view.dpr);
+        calcCanvas.height = Math.round(view.h * view.dpr);
+        compCanvas.width = glCanvas.width;
+        compCanvas.height = glCanvas.height;
+      }
+
+      function jumpTo(sec) {
+        state.time = clamp(sec, 0, DURATION - 0.01);
+        state.tangentHistory.length = 0;
+        state.inflectionRings.length = 0;
+      }
+
+      function togglePlay() {
+        state.playing = !state.playing;
+        playBtn.textContent = state.playing ? '⏸ 暫停' : '▶ 播放';
+        playBtn.classList.toggle('active', state.playing);
+      }
+
+      function setCinema(on) {
+        state.cinemaMode = on;
+        document.body.classList.toggle('cinema-mode', on);
+      }
+
+      // Scrubber
+      function seekPointer(e) {
+        const rect = scrubber.getBoundingClientRect();
+        jumpTo(clamp((e.clientX - rect.left) / rect.width, 0, 1) * DURATION);
+      }
+      scrubber.addEventListener('pointerdown', (e) => {
+        state.isDragging = true;
+        scrubber.setPointerCapture(e.pointerId);
+        seekPointer(e);
+      });
+      scrubber.addEventListener('pointermove', (e) => { if (state.isDragging) seekPointer(e); });
+      scrubber.addEventListener('pointerup', () => (state.isDragging = false));
+
+      teleHeader.addEventListener('click', () => {
+        const col = teleCard.classList.toggle('collapsed');
+        teleToggle.textContent = col ? '+' : '−';
+      });
+
+      playBtn.addEventListener('click', togglePlay);
+      resetBtn.addEventListener('click', () => { jumpTo(0); if (!state.playing) togglePlay(); });
+      actBtns.forEach((b) => b.addEventListener('click', () => jumpTo(Number(b.dataset.jump))));
+
+      blueprintBtn.addEventListener('click', () => {
+        state.showBlueprint = !state.showBlueprint;
+        blueprintBtn.classList.toggle('active', state.showBlueprint);
+        teleWrap.style.opacity = state.showBlueprint ? '1' : '0.35';
+      });
+
+      letterboxBtn.addEventListener('click', () => {
+        state.showLetterbox = !state.showLetterbox;
+        letterboxBtn.classList.toggle('active', state.showLetterbox);
+        document.body.classList.toggle('letterbox-on', state.showLetterbox);
+      });
+
+      audioBtn.addEventListener('click', () => {
+        try {
+          if (!audioCtx) initAudio();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          state.audioOn = !state.audioOn;
+          masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+          masterGain.gain.setTargetAtTime(state.audioOn ? 0.28 : 0.0001, audioCtx.currentTime, 0.45);
+          audioBtn.textContent = state.audioOn ? '🔊 音效：開' : '🔇 音效';
+          audioBtn.classList.toggle('active', state.audioOn);
+        } catch {
+          showToast('此環境無法啟動 Web Audio 音效。');
+        }
+      });
+
+      cinemaBtn.addEventListener('click', () => setCinema(true));
+      exitCinemaBtn.addEventListener('click', () => setCinema(false));
+
+      formulaBtn.addEventListener('click', () => {
+        formulaModal.classList.add('open');
+        formulaModal.setAttribute('aria-hidden', 'false');
+      });
+      closeModalBtn.addEventListener('click', () => {
+        formulaModal.classList.remove('open');
+        formulaModal.setAttribute('aria-hidden', 'true');
+      });
+      formulaModal.addEventListener('click', (e) => {
+        if (e.target === formulaModal) {
+          formulaModal.classList.remove('open');
+          formulaModal.setAttribute('aria-hidden', 'true');
+        }
+      });
+
+      // Separate HTML / CSS / JavaScript Exporter
+      let activeCodeTab = 'html';
+      function buildSeparatedFiles() {
+        const styleEl = document.getElementById('mainStyles');
+        const scriptEl = document.getElementById('mainScript');
+        const cssCode = styleEl ? styleEl.textContent.trim() : '';
+        const jsCode = scriptEl ? scriptEl.textContent.trim() : '';
+
+        const bodyClone = document.body.cloneNode(true);
+        const cloneScript = bodyClone.querySelector('#mainScript');
+        if (cloneScript) cloneScript.remove();
+        const cloneCodeModal = bodyClone.querySelector('#codeModal');
+        if (cloneCodeModal) {
+          cloneCodeModal.classList.remove('open');
+          cloneCodeModal.setAttribute('aria-hidden', 'true');
+        }
+
+        const htmlCode = [
+          '<!DOCTYPE html>',
+          '<html lang="zh-Hant">',
+          '<head>',
+          '  <meta charset="UTF-8" />',
+          '  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />',
+          '  <title>在土星陰影中：微積分與深空史詩 v7.0｜In Saturn\'s Shadow</title>',
+          '  <link rel="stylesheet" href="style.css" />',
+          '</head>',
+          '<body class="letterbox-on">',
+          bodyClone.innerHTML.trim(),
+          '  <script src="main.js"><\/script>',
+          '</body>',
+          '</html>',
+        ].join('\n');
+
+        return {
+          html: { filename: 'index.html', mime: 'text/html;charset=utf-8', content: htmlCode },
+          css: { filename: 'style.css', mime: 'text/css;charset=utf-8', content: cssCode },
+          js: { filename: 'main.js', mime: 'application/javascript;charset=utf-8', content: jsCode },
+        };
+      }
+
+      function refreshCodePreview() {
+        const files = buildSeparatedFiles();
+        codePreview.value = files[activeCodeTab].content;
+        codeTabs.forEach((btn) => btn.classList.toggle('active', btn.dataset.codeTab === activeCodeTab));
+      }
+
+      function downloadTextFile(fileObj) {
+        const blob = new Blob([fileObj.content], { type: fileObj.mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileObj.filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      exportCodeBtn.addEventListener('click', () => {
+        refreshCodePreview();
+        codeModal.classList.add('open');
+        codeModal.setAttribute('aria-hidden', 'false');
+      });
+      closeCodeBtn.addEventListener('click', () => {
+        codeModal.classList.remove('open');
+        codeModal.setAttribute('aria-hidden', 'true');
+      });
+      codeModal.addEventListener('click', (e) => {
+        if (e.target === codeModal) {
+          codeModal.classList.remove('open');
+          codeModal.setAttribute('aria-hidden', 'true');
+        }
+      });
+      codeTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCodeTab = btn.dataset.codeTab;
+          refreshCodePreview();
+        });
+      });
+      copyCodeBtn.addEventListener('click', () => {
+        codePreview.select();
+        try {
+          document.execCommand('copy');
+          showToast(`已複製 ${buildSeparatedFiles()[activeCodeTab].filename} 程式碼！`);
+        } catch {
+          showToast('複製失敗，請手動全選複製。');
+        }
+      });
+      downloadSingleBtn.addEventListener('click', () => {
+        const f = buildSeparatedFiles()[activeCodeTab];
+        downloadTextFile(f);
+        showToast(`已下載 ${f.filename}`);
+      });
+      downloadAllBtn.addEventListener('click', () => {
+        const files = buildSeparatedFiles();
+        downloadTextFile(files.html);
+        setTimeout(() => downloadTextFile(files.css), 220);
+        setTimeout(() => downloadTextFile(files.js), 440);
+        showToast('已依序下載 index.html、style.css、main.js 三份檔案！');
+      });
+
+      // Dual-Layer Composite PNG Export
+      pngBtn.addEventListener('click', () => {
+        try {
+          compCtx.drawImage(glCanvas, 0, 0, compCanvas.width, compCanvas.height);
+          compCtx.drawImage(calcCanvas, 0, 0, compCanvas.width, compCanvas.height);
+          const a = document.createElement('a');
+          a.download = `in-saturns-shadow-v7-${state.time.toFixed(1)}s.png`;
+          a.href = compCanvas.toDataURL('image/png');
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast(`已匯出雙層合成 PNG (${state.time.toFixed(1)}s)`);
+        } catch {
+          showToast('截圖匯出失敗，請使用系統截圖工具。');
+        }
+      });
+
+      // 42-Second Dual-Layer Composite WebM Recording
+      let recorder = null;
+      let chunks = [];
+      function startRecording() {
+        if (!compCanvas.captureStream || typeof MediaRecorder === 'undefined') {
+          showToast('此瀏覽器不支援 Canvas 錄影，建議使用 Chrome 或 Edge。');
+          return;
+        }
+        try {
+          const stream = compCanvas.captureStream(60);
+          const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+            ? 'video/webm;codecs=vp9'
+            : 'video/webm';
+          recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12_000_000 });
+          chunks = [];
+          recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+          recorder.onstop = () => {
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'in-saturns-shadow-v7-42s.webm';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('42 秒電影級雙層合成影片錄製完成，已自動下載 WebM！');
+          };
+
+          state.isRecording = true;
+          recBtn.classList.add('rec');
+          recBtn.textContent = '⏹ 停止錄製';
+          recBanner.classList.add('show');
+          jumpTo(0);
+          if (!state.playing) togglePlay();
+          recorder.start();
+          showToast('開始錄製 42 秒純淨 60fps WebM 影片，播畢將自動下載...');
+        } catch {
+          showToast('無法啟動錄影功能。');
+        }
+      }
+
+      function stopRecording() {
+        if (!state.isRecording) return;
+        state.isRecording = false;
+        recBtn.classList.remove('rec');
+        recBtn.textContent = '⏺ 錄製 42s 影片';
+        recBanner.classList.remove('show');
+        if (recorder && recorder.state !== 'inactive') recorder.stop();
+      }
+
+      recBtn.addEventListener('click', () => (state.isRecording ? stopRecording() : startRecording()));
+
+      window.addEventListener('mousemove', (e) => {
+        state.mouseX = (e.clientX / view.w - 0.5) * 2;
+        state.mouseY = (e.clientY / view.h - 0.5) * 2;
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+        else if (e.key === 'h' || e.key === 'H') setCinema(!state.cinemaMode);
+        else if (e.key === 'Escape') {
+          formulaModal.classList.remove('open');
+          formulaModal.setAttribute('aria-hidden', 'true');
+          codeModal.classList.remove('open');
+          codeModal.setAttribute('aria-hidden', 'true');
+        }
+      });
+
+      window.addEventListener('resize', resize);
+      window.addEventListener('load', () => {
+        resize();
+        state.webglOk = initWebGL();
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
